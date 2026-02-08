@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>残りの日数カウンター</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: linear-gradient(135deg, #0f0c29, #302b63, #24243e);
+    color: #fff;
+  }
+  .container {
+    text-align: center;
+    padding: 3rem 2rem;
+    max-width: 600px;
+    width: 100%;
+  }
+  h1 {
+    font-size: 1.8rem;
+    margin-bottom: 2rem;
+    font-weight: 300;
+    letter-spacing: 0.1em;
+  }
+  .input-group {
+    display: flex;
+    gap: 0.5rem;
+    justify-content: center;
+    align-items: center;
+    flex-wrap: wrap;
+    margin-bottom: 2rem;
+  }
+  input[type="date"] {
+    padding: 0.8rem 1.2rem;
+    border: 1px solid rgba(255,255,255,0.2);
+    border-radius: 8px;
+    background: rgba(255,255,255,0.1);
+    color: #fff;
+    font-size: 1rem;
+    outline: none;
+    transition: border-color 0.3s;
+  }
+  input[type="date"]:focus {
+    border-color: rgba(255,255,255,0.5);
+  }
+  input[type="date"]::-webkit-calendar-picker-indicator {
+    filter: invert(1);
+    cursor: pointer;
+  }
+  button {
+    padding: 0.8rem 1.5rem;
+    border: none;
+    border-radius: 8px;
+    background: linear-gradient(135deg, #667eea, #764ba2);
+    color: #fff;
+    font-size: 1rem;
+    cursor: pointer;
+    transition: transform 0.2s, box-shadow 0.2s;
+  }
+  button:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 15px rgba(102, 126, 234, 0.4);
+  }
+  .result {
+    display: none;
+    animation: fadeIn 0.6s ease;
+  }
+  .result.show { display: block; }
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(20px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .age { font-size: 1.2rem; margin-bottom: 1.5rem; color: rgba(255,255,255,0.8); }
+  .big-number {
+    font-size: 5rem;
+    font-weight: 700;
+    background: linear-gradient(135deg, #f093fb, #f5576c, #fda085);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    line-height: 1.2;
+  }
+  .label { font-size: 1.1rem; color: rgba(255,255,255,0.7); margin-top: 0.5rem; }
+  .bar-container {
+    margin-top: 2rem;
+    background: rgba(255,255,255,0.1);
+    border-radius: 999px;
+    height: 12px;
+    overflow: hidden;
+  }
+  .bar-fill {
+    height: 100%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #667eea, #764ba2, #f093fb);
+    transition: width 1s ease;
+  }
+  .bar-label {
+    margin-top: 0.5rem;
+    font-size: 0.9rem;
+    color: rgba(255,255,255,0.5);
+  }
+  .details {
+    margin-top: 2rem;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 1rem;
+  }
+  .detail-box {
+    background: rgba(255,255,255,0.05);
+    border-radius: 12px;
+    padding: 1rem;
+  }
+  .detail-box .num {
+    font-size: 1.6rem;
+    font-weight: 600;
+    color: #667eea;
+  }
+  .detail-box .unit {
+    font-size: 0.8rem;
+    color: rgba(255,255,255,0.5);
+    margin-top: 0.3rem;
+  }
+  .error {
+    color: #f5576c;
+    margin-top: 1rem;
+    display: none;
+  }
+  .error.show { display: block; }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>残りの日数カウンター</h1>
+  <div class="input-group">
+    <input type="date" id="birthday" min="1900-01-01">
+    <button onclick="calculate()">計算する</button>
+  </div>
+  <p class="error" id="error"></p>
+
+  <div class="result" id="result">
+    <p class="age" id="age"></p>
+    <div class="big-number" id="remaining"></div>
+    <p class="label">日（平均寿命まで）</p>
+    <div class="bar-container">
+      <div class="bar-fill" id="bar"></div>
+    </div>
+    <p class="bar-label" id="barLabel"></p>
+    <div class="details">
+      <div class="detail-box">
+        <div class="num" id="lived"></div>
+        <div class="unit">生きた日数</div>
+      </div>
+      <div class="detail-box">
+        <div class="num" id="weeks"></div>
+        <div class="unit">残り週数</div>
+      </div>
+      <div class="detail-box">
+        <div class="num" id="months"></div>
+        <div class="unit">残り月数</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+function calculate() {
+  const input = document.getElementById('birthday').value;
+  const errorEl = document.getElementById('error');
+  const resultEl = document.getElementById('result');
+
+  errorEl.classList.remove('show');
+  resultEl.classList.remove('show');
+
+  if (!input) {
+    errorEl.textContent = '生年月日を入力してください。';
+    errorEl.classList.add('show');
+    return;
+  }
+
+  const birthday = new Date(input + 'T00:00:00');
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+
+  if (birthday > today) {
+    errorEl.textContent = '未来の日付は入力できません。';
+    errorEl.classList.add('show');
+    return;
+  }
+
+  // 日本の平均寿命（2023年）: 男性 81.09歳、女性 87.14歳 → 平均約84歳
+  const lifeExpectancy = 84;
+
+  const msPerDay = 1000 * 60 * 60 * 24;
+  const livedDays = Math.floor((today - birthday) / msPerDay);
+
+  // 年齢計算
+  let age = today.getFullYear() - birthday.getFullYear();
+  const m = today.getMonth() - birthday.getMonth();
+  if (m < 0 || (m === 0 && today.getDate() < birthday.getDate())) {
+    age--;
+  }
+
+  const expectedEnd = new Date(birthday);
+  expectedEnd.setFullYear(birthday.getFullYear() + lifeExpectancy);
+  const remainingDays = Math.floor((expectedEnd - today) / msPerDay);
+
+  const totalDays = Math.floor((expectedEnd - birthday) / msPerDay);
+  const percent = Math.min((livedDays / totalDays) * 100, 100);
+
+  const remainingWeeks = Math.floor(remainingDays / 7);
+  const remainingMonths = Math.floor(remainingDays / 30.44);
+
+  // 表示
+  document.getElementById('age').textContent =
+    `現在 ${age} 歳（平均寿命 ${lifeExpectancy} 歳として）`;
+
+  const display = remainingDays > 0 ? remainingDays.toLocaleString() : '0';
+  document.getElementById('remaining').textContent = display;
+  document.getElementById('lived').textContent = livedDays.toLocaleString();
+  document.getElementById('weeks').textContent =
+    remainingDays > 0 ? remainingWeeks.toLocaleString() : '0';
+  document.getElementById('months').textContent =
+    remainingDays > 0 ? remainingMonths.toLocaleString() : '0';
+
+  document.getElementById('bar').style.width = percent.toFixed(1) + '%';
+  document.getElementById('barLabel').textContent =
+    `人生の ${percent.toFixed(1)}% が経過`;
+
+  resultEl.classList.add('show');
+}
+</script>
+</body>
+</html>
